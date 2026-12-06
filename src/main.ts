@@ -310,6 +310,8 @@ function docs_list_apply(docs: any) {
   }
 
   // we add all the userdefined options
+  availabe_docs = {}; // reset the list
+  let nb_user = 0;
   for (let i=datas.docs.length-1; i>=0; i--) {
     let id = datas.docs[i].id;
     if (id != "") {
@@ -322,6 +324,7 @@ function docs_list_apply(docs: any) {
       }
       if (!ok) {
         availabe_docs["-- " + id + " --"] = id;
+        nb_user++;
         if (sel) {
           let o = document.createElement("option");
           o.value = id;
@@ -333,7 +336,6 @@ function docs_list_apply(docs: any) {
   }
 
   // update the list of all available docs and the combobox
-  availabe_docs = {}; // reset the list
   for (let j=0; j< docs.length; j++) {
     if (docs[j].id && typeof docs[j].id === "string" && docs[j].id != "" &&
         docs[j].name && typeof docs[j].name === "string" && docs[j].name != "" &&
@@ -346,7 +348,7 @@ function docs_list_apply(docs: any) {
         o.text = docs[j].path;
         sel.add(o);
         // we select this option if this is the one from the actual doc
-        if (docs[j].id == _get_input("#d_id")) sel.selectedIndex = j+1;
+        if (docs[j].id == _get_input("#d_id")) sel.selectedIndex = j+1+nb_user;
       }
     }
   }
@@ -681,7 +683,7 @@ async function config_doc_save() {
 
 function UI_global_test_change() {
   let changed = (datas.server != _get_input("#g_server") ||
-                  datas.api != ("#g_api") ||
+                  datas.api != _get_input("#g_api") ||
                   datas.autostart != (document.querySelector("#g_autostart")as HTMLInputElement).checked);
   UI_btn_set_active("g_save", changed);
 }
@@ -925,7 +927,7 @@ async function backup_doc(doc: _doc, tpe: string, retry: boolean, notif: boolean
       if (tpe == "/xlsx") freq = doc.savx_freq;
       freq = Math.min(freq, 60);
       if (freq == 0) freq = 60;
-      if (retry) {
+      if (retry && datas.run) {
         let pidt = setTimeout(backup_doc, freq*1000, doc, tpe, retry, false);
         if (tpe == "/xlsx") doc.savx_pidt = pidt;
         else doc.savg_pidt = pidt;
