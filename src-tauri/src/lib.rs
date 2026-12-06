@@ -7,6 +7,8 @@ use serde_json;
 use std::fs;
 use std::io::Write;
 use std::path::Path;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::OnceLock;
 
 fn clean_filename(filename: &str) -> String {
     let re = Regex::new(r#"[\\/:"<>|?*]"#).unwrap();
@@ -397,30 +399,81 @@ async fn last_backup(docname: String, dir: String, tp: String) -> u64 {
     return last;
 }
 
-#[tauri::command]
-fn write_log(text: &str) {
-    // get the log file
+// ---------- Logging ----------
+
+// Maximum size of the log file before truncation (100 KiB)
+const LOG_MAX_SIZE: u64 = 200 * 1024;
+// Number of recent lines to keep when the file is truncated
+const LOG_KEEP_LINES: usize = 1000;
+
+// If the log file exceeds LOG_MAX_SIZE, rewrite it keeping only
+// the LOG_KEEP_LINES most recent lines. Returns true if truncated.
+fn truncate_log(path: &Path) -> bool {
+    let size = fs::metadata(path).map(|m| m.len()).unwrap_or(0);
+    if size <= LOG_MAX_SIZE {
+        return false;
+    }
+    let content = match fs::read_to_string(path) {
+        Ok(c) => c,
+        Err(_) => return false, // unreadable log: we leave it as is
+    };
+    let lines: Vec<&str> = content.lines().collect();
+    if lines.len() <= LOG_KEEP_LINES {
+        return false;
+    }
+    let kept = lines[lines.len() - LOG_KEEP_LINES..].join("\n");
+    // best effort: a failed truncation must never prevent logging
+    fs::write(path, kept + "\n").is_ok()
+}
+
+// Dedicated logging thread: all blocking FS operations happen here,
+// never on the async runtime nor on command threads.
+fn logging_worker(rx: Receiver<String>) {
     let mut path = match get_config_dir() {
         Ok(p) => p,
-        Err(_) => return,
+        Err(_) => return, // no config dir: logging stays disabled
     };
     path.push("log.txt");
 
-    // eventually remove the first lines if there's too much content
+    for line in rx {
+        if truncate_log(&path) {
+            // note : on logue directement, sans repasser par le canal
+            let txt = format!(
+                "{} {}",
+                Utc::now().format("[%d/%m/%Y %H:%M:%S]"),
+                "I : Log file truncated (rotation)"
+            );
+            if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(&path) {
+                let _ = writeln!(file, "{}", txt);
+            }
+        }
+        if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(&path) {
+            let _ = writeln!(file, "{}", line);
+        }
+    }
+}
 
-    // construct the line to write
+// Lazily start the logging thread and return its sender.
+fn log_sender() -> &'static Sender<String> {
+    static SENDER: OnceLock<Sender<String>> = OnceLock::new();
+    SENDER.get_or_init(|| {
+        let (tx, rx) = mpsc::channel::<String>();
+        let _ = std::thread::Builder::new()
+            .name("logger".to_string())
+            .spawn(move || logging_worker(rx));
+        tx
+    })
+}
+
+#[tauri::command]
+fn write_log(text: &str) {
+    // timestamp is taken at call time, the write itself is asynchronous
     let txt = format!(
         "{} {}",
-        Utc::now().format("[%d/%m/%Y %H:%M:%S]").to_string(),
+        Utc::now().format("[%d/%m/%Y %H:%M:%S]"),
         text
     );
-
-    // append the line to the log file
-    if let Ok(mut file) = fs::OpenOptions::new().append(true).create(true).open(&path) {
-        if let Ok(_) = writeln!(file, "{}", txt) {
-            return;
-        };
-    };
+    let _ = log_sender().send(txt);
 }
 
 fn get_text_statut(api: &str, status: u16) -> String {
