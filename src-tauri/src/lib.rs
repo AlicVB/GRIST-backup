@@ -60,13 +60,22 @@ fn load() -> Result<String, String> {
 fn save(datas: &str) -> Result<(), String> {
     // let's get the config dir
     let mut path = get_config_dir()?;
+    let mut tmp = path.clone();
+    tmp.push("config.json.tmp");
     path.push("config.json");
-    fs::write(&path, datas).map_err(|_| {
+    fs::write(&tmp, datas).map_err(|_| {
         get_error(
             901,
             "err.config_write",
-            serde_json::json!({ "path": path.display().to_string() }),
+            serde_json::json!({ "path": tmp.display().to_string() }),
         )
+    })?;
+    fs::rename(&tmp, &path).map_err(|_| {
+      get_error(
+          901,
+          "err.config_write",
+          serde_json::json!({ "path": path.display().to_string() }),
+      )
     })?;
     write_log(&format!(
         "I : Configuration saved here : {}",
