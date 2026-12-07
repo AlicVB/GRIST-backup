@@ -49,7 +49,12 @@ fn load() -> Result<String, String> {
     // let's get the config dir
     let mut path = get_config_dir()?;
     // if the config file exists, we read the file and return its content
-    path.push("config.json");
+    if cfg!(debug_assertions) {
+      path.push("config_debug.json");
+    } else {
+      path.push("config.json");
+    }
+
     if !path.exists() {
       return Ok("".to_string());
     }
@@ -62,7 +67,11 @@ fn save(datas: &str) -> Result<(), String> {
     let mut path = get_config_dir()?;
     let mut tmp = path.clone();
     tmp.push("config.json.tmp");
-    path.push("config.json");
+    if cfg!(debug_assertions) {
+      path.push("config_debug.json");
+    } else {
+      path.push("config.json");
+    }
     fs::write(&tmp, datas).map_err(|_| {
         get_error(
             901,
@@ -442,7 +451,11 @@ fn logging_worker(rx: Receiver<String>) {
         Ok(p) => p,
         Err(_) => return, // no config dir: logging stays disabled
     };
-    path.push("log.txt");
+    if cfg!(debug_assertions) {
+      path.push("log_debug.txt");
+    } else {
+      path.push("log.txt");
+    }
 
     for line in rx {
         if truncate_log(&path) {
