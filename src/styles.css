@@ -168,10 +168,6 @@ select {
   flex: 1;
 }
 
-#d_save_div {
-  text-align :center;
-}
-
 #notif {
   display: none;
   opacity: 0;

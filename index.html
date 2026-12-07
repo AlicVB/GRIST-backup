@@ -28,7 +28,6 @@
                 <label><span data-i18n="global.api">Clé API :</span> <input id="g_api" class="large_input" placeholder="Clé API..." data-i18n-placeholder="global.api_placeholder" /></label><br>
                 <input type="checkbox" id="g_autostart"/><label for="g_autostart" id="g_autostart_label" data-i18n="global.autostart">Lancer au démarrage du système</label>
               </div>
-              <img class="img_btn img_btn_disabled" id="g_save" src="/src/assets/document-save.svg" title="Enregistrer les modifications" data-i18n-title="btn.save"/>
             </div>
           </div>
           <div>
@@ -58,6 +57,9 @@
               <div>
                 <label id="d_lsel"><span data-i18n="doc.select">Document GRIST :</span> <select class="large_input" id="d_sel"></select></label><br>
                 <label><span data-i18n="doc.name">Nom du document :</span> <input id="d_name" class="large_input" placeholder="Le nom que vous voulez" data-i18n-placeholder="doc.name_placeholder" /></label><br>
+              </div>
+              <div class="d_sav_actions">
+                <img class="img_btn" id="d_remove" src="/src/assets/user-trash.svg" title="Ne plus gérer ce document" data-i18n-title="btn.remove_doc"/>
               </div>
             </div>
             <h3 data-i18n="full.title">Sauvegarde complète :</h3>
@@ -91,10 +93,6 @@
               <div class="d_sav_actions">
                 <img class="img_btn" id="d_savx_now" src="/src/assets/download.svg" title="Effectuer une sauvegarde maintenant" data-i18n-title="btn.backup_now"/>
               </div>
-            </div>
-            <div id="d_save_div">
-              <img class="img_btn img_btn_disabled" id="d_save" src="/src/assets/document-save.svg" title="Enregistrer les modifications" data-i18n-title="btn.save"/>
-              <img class="img_btn" id="d_remove" src="/src/assets/user-trash.svg" title="Ne plus gérer ce document" data-i18n-title="btn.remove_doc"/>
             </div>
           </div>
           <div>

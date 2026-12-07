@@ -72,9 +72,7 @@ let autostart_available = true;
 getCurrentWindow().onCloseRequested(UI_close);
 
 window.addEventListener("DOMContentLoaded", async () => {
-  document.querySelector("#d_save")?.addEventListener("click", config_doc_save);
   document.querySelector("#d_remove")?.addEventListener("click", doc_remove);
-  document.querySelector("#g_save")?.addEventListener("click", config_global_save);
   document.querySelector("#a_propos")?.addEventListener("click", UI_a_propos);
   document.querySelector("#tab_add")?.addEventListener("click", doc_add);
   document.querySelector("#d_savg_dir_open")?.addEventListener("click", UI_dir_chooser);
@@ -472,13 +470,7 @@ async function UI_tab_select(el: HTMLElement | null, save: boolean) {
   if (_get_input("#d_index", "-1") == cur.toString()) return;
 
   // we want to be sure previous datas are saved if needed
-  if (save && parseInt(_get_input("#d_index", "-1")) >= 0 && UI_btn_get_active("d_save")) {
-    const answer = await ask(t('dialog.save_before_switch'), {
-      title: 'GRIST backup',
-      kind: 'warning',
-    });
-    if (answer) config_doc_save();
-  }
+  if (save) UI_document_test_change();
 
   // update the doc content
   if (cur < 0) {
@@ -512,7 +504,6 @@ async function UI_tab_select(el: HTMLElement | null, save: boolean) {
     _set_input("#d_savx_fd", vj.toString());
     _set_input("#d_savx_fh", vh.toString());
     _set_input("#d_savx_fm", v.toString());
-    (document.querySelector("#d_save")as HTMLInputElement).disabled = true;
 
     // manage the top msg and the logs
     logs_show(doc);
@@ -667,7 +658,6 @@ async function config_doc_save() {
 
   // notif
   UI_notif(notif);
-  UI_btn_set_active("d_save", false);
 
   // if needed, we restart the process for the doc
   if (datas.run) {
@@ -685,7 +675,7 @@ function UI_global_test_change() {
   let changed = (datas.server != _get_input("#g_server") ||
                   datas.api != _get_input("#g_api") ||
                   datas.autostart != (document.querySelector("#g_autostart")as HTMLInputElement).checked);
-  UI_btn_set_active("g_save", changed);
+  if (changed) config_global_save();
 }
 function UI_document_test_change() {
   const i = parseInt(_get_input("#d_index", "-1"));
@@ -701,7 +691,7 @@ function UI_document_test_change() {
                   doc.savx != (document.querySelector("#d_savx")as HTMLInputElement).checked ||
                   doc.savx_dir != _get_input("#d_savx_dir") ||
                   doc.savx_freq != parseInt(_get_input("#d_savx_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savx_fh", "0")) * 60*60 + parseInt(_get_input("#d_savx_fm", "0")) * 60);
-  UI_btn_set_active("d_save", changed);
+  if (changed) config_doc_save();
 }
 
 async function config_global_save() {
@@ -742,8 +732,6 @@ async function config_global_save() {
 
   // notif
   UI_notif(t("notif.saved"))
-
-  UI_btn_set_active("g_save", false);
 }
 
 function UI_notif(txt: string) {
@@ -1000,9 +988,6 @@ function UI_btn_set_active(id: string, active: boolean) {
   } else {
     document.querySelector("#" + id)?.classList.add("img_btn_disabled");
   }
-}
-function UI_btn_get_active(id: string) {
-  return !document.querySelector("#" + id)?.classList.contains("img_btn_disabled");
 }
 
 async function doc_remove() {
