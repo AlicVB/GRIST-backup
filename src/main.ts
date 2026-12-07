@@ -3,7 +3,7 @@
 import { LANGS, set_lang, t, apply_i18n } from "./i18n";
 
 import { invoke } from "@tauri-apps/api/core";
-import { ask, open, message } from "@tauri-apps/plugin-dialog";
+import { open, message } from "@tauri-apps/plugin-dialog";
 import { TrayIcon } from "@tauri-apps/api/tray";
 import { defaultWindowIcon, getVersion } from "@tauri-apps/api/app";
 import { Menu } from "@tauri-apps/api/menu";
