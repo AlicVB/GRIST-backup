@@ -5,8 +5,9 @@ use regex::Regex;
 use reqwest;
 use serde_json;
 use std::fs;
+use std::io;
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::OnceLock;
 
@@ -260,6 +261,73 @@ async fn grist_get_docs(server: String, api: String) -> Result<String, String> {
     return Ok(ret);
 }
 
+/// Returns the indices (in ascending chronological order) of the backups to keep.
+fn indices_to_keep(total: usize, keep_ini: usize, keep_size: usize) -> Vec<usize> {
+  let mut keep: Vec<usize> = Vec::new();
+  if total == 0 {
+      return keep;
+  }
+
+  // The initial backup is always kept.
+  keep.push(0);
+
+  // The 5 most recent backups.
+  for i in total.saturating_sub(keep_ini)..total {
+      keep.push(i);
+  }
+
+  // Beyond that, split the history into generations of increasing size (x2)
+  // and keep only the newest backup of each generation.
+  let mut gen_size = keep_size;
+  let mut end = total.saturating_sub(keep_ini); // exclusive upper bound
+  while end > 1 {
+      keep.push(end - 1);                 // newest backup of this generation
+      end = end.saturating_sub(gen_size); // next generation, further back in time
+      gen_size *= 2;
+  }
+
+  keep.sort_unstable();
+  keep.dedup();
+  keep
+}
+
+/// Deletes old backups.
+///
+/// `backups` must contain the backup paths sorted from oldest to newest
+/// (by timestamp in the file name or by modification date).
+fn prune_backups(dir: &PathBuf, name: &str, ext: &str, keep_ini: usize, keep_size: usize) {
+  let backups = list_backups(dir, name, ext).unwrap_or(Vec::new());
+  let keep = indices_to_keep(backups.len(), keep_ini, keep_size);
+
+  let mut deleted = Vec::new();
+  for (i, path) in backups.iter().enumerate() {
+      if !keep.contains(&i) {
+          if let Ok(_) = fs::remove_file(path) {
+            deleted.push(path.clone());
+          };
+      }
+  }
+  // let's log the nb of files deleted
+  write_log(&format!("I : {} backups deleted", deleted.len()));
+}
+
+/// Lists the files in a directory sorted from oldest to newest
+/// (here by modification date; adapt this if your file names embed a timestamp).
+fn list_backups(dir: &Path, name: &str, ext: &str) -> io::Result<Vec<PathBuf>> {
+  let mut files: Vec<PathBuf> = fs::read_dir(dir)?
+      .filter_map(|e| e.ok())
+      .map(|e| e.path())
+      .filter(|p| p.is_file() && p.file_name().is_some_and(|f| f.to_str().is_some_and(|f| f.starts_with(&format!("{}_", clean_filename(&name))) && f.ends_with(ext))))
+      .collect();
+
+  files.sort_by_key(|p| {
+      fs::metadata(p)
+          .and_then(|m| m.modified())
+          .unwrap_or(std::time::SystemTime::UNIX_EPOCH)
+  });
+  Ok(files)
+}
+
 async fn _grist_backup(
     server: String,
     api: String,
@@ -267,6 +335,9 @@ async fn _grist_backup(
     docname: &String,
     dir: String,
     btype: String,
+    keep: bool,
+    keep_ini: usize,
+    keep_size: usize,
 ) -> Result<String, String> {
     let tpe = if btype != "/xlsx" { "" } else { &btype };
     // Check dir existence and validity
@@ -353,24 +424,30 @@ async fn _grist_backup(
     // let's construct the destination path
     let dte = Utc::now().format("%Y-%m-%d %H-%M-%S").to_string();
     let ext = if tpe == "" { "grist" } else { "xlsx" };
-    let path = path.join(format!("{}_{}.{}", clean_filename(docname), dte, ext));
+    let fpath = path.join(format!("{}_{}.{}", clean_filename(docname), dte, ext));
 
     // and write the file content into the destination file
-    if let Err(_) = fs::write(&path, bres) {
+    if let Err(_) = fs::write(&fpath, bres) {
         write_log(&format!(
             "E : Cannot save the file {}",
-            path.display()
+            fpath.display()
         ));
         return Err(get_error(
             903,
             "err.file_write",
-            serde_json::json!({ "path": path.display().to_string() }),
+            serde_json::json!({ "path": fpath.display().to_string() }),
         ));
     };
     write_log(&format!(
         "I : BACKUP success for {} {}",
         docname, tpe
     ));
+
+    // if needed, cleanup the old backups
+    if !keep {
+      prune_backups(&path.to_path_buf(), &clean_filename(docname), ext, keep_ini, keep_size);
+    }
+
     return Ok("".to_string());
 }
 
@@ -382,9 +459,12 @@ async fn grist_backup(
     docname: String,
     dir: String,
     btype: String,
+    keep: bool,
+    keep_ini: usize,
+    keep_size: usize,
 ) -> Result<String, String> {
     // the notifications are now sent by the frontend, with the translated messages
-    return _grist_backup(server, api, docid, &docname, dir, btype).await;
+    return _grist_backup(server, api, docid, &docname, dir, btype, keep, keep_ini, keep_size).await;
 }
 
 #[tauri::command]

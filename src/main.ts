@@ -25,9 +25,15 @@ class _doc {
   savg: boolean = true;
   savg_dir: string = "";
   savg_freq: number = 24*60*60;
+  savg_keep = false;
+  savg_keep_ini = 5;
+  savg_keep_size = 1;
   savx: boolean = false;
   savx_dir: string = "";
   savx_freq: number = 24*60*60;
+  savx_keep = false;
+  savx_keep_ini = 5;
+  savx_keep_size = 1;
 
   logs: string = "";
 
@@ -94,11 +100,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#d_savg_fd")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savg_fh")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savg_fm")?.addEventListener("change", UI_document_test_change);
+  document.querySelector("#d_savg_keep")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savx")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savx_dir")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savx_fd")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savx_fh")?.addEventListener("change", UI_document_test_change);
   document.querySelector("#d_savx_fm")?.addEventListener("change", UI_document_test_change);
+  document.querySelector("#d_savx_keep")?.addEventListener("change", UI_document_test_change);
 
   // let's start by loading configuration
   await config_load_datas();
@@ -246,6 +254,12 @@ async function config_load_datas(): Promise<boolean> {
         if (d.savx_dir && typeof d.savx_dir === "string") doc.savx_dir = d.savx_dir;
         if (d.savg_freq && !isNaN(d.savg_freq)) doc.savg_freq = Math.max(parseInt(d.savg_freq), 60);
         if (d.savx_freq && !isNaN(d.savx_freq)) doc.savx_freq = Math.max(parseInt(d.savx_freq), 60);
+        if (d.savg_keep && typeof d.savg_keep === "boolean") doc.savg_keep = d.savg_keep;
+        if (d.savg_keep_ini && !isNaN(d.savg_keep_ini)) doc.savg_keep_ini = Math.max(parseInt(d.savg_keep_ini), 1);
+        if (d.savg_keep_size && !isNaN(d.savg_keep_size)) doc.savg_keep_size = Math.max(parseInt(d.savg_keep_size), 1);
+        if (d.savx_keep && typeof d.savx_keep === "boolean") doc.savx_keep = d.savx_keep;
+        if (d.savx_keep_ini && !isNaN(d.savx_keep_ini)) doc.savx_keep_ini = Math.max(parseInt(d.savx_keep_ini), 1);
+        if (d.savx_keep_size && !isNaN(d.savx_keep_size)) doc.savx_keep_size = Math.max(parseInt(d.savx_keep_size), 1);
         if (d.logs && typeof d.logs === "string") doc.logs = d.logs;
         datas.docs.push(doc);
       }
@@ -493,6 +507,7 @@ async function UI_tab_select(el: HTMLElement | null, save: boolean) {
     _set_input("#d_savg_fd", vj.toString());
     _set_input("#d_savg_fh", vh.toString());
     _set_input("#d_savg_fm", v.toString());
+    (document.querySelector("#d_savg_keep")as HTMLInputElement).checked = doc.savg_keep;
 
     (document.querySelector("#d_savx")as HTMLInputElement).checked = doc.savx;
     _set_input("#d_savx_dir", doc.savx_dir);
@@ -504,6 +519,7 @@ async function UI_tab_select(el: HTMLElement | null, save: boolean) {
     _set_input("#d_savx_fd", vj.toString());
     _set_input("#d_savx_fh", vh.toString());
     _set_input("#d_savx_fm", v.toString());
+    (document.querySelector("#d_savx_keep")as HTMLInputElement).checked = doc.savx_keep;
 
     // manage the top msg and the logs
     logs_show(doc);
@@ -610,9 +626,11 @@ async function config_doc_save() {
   doc.savg = (document.querySelector("#d_savg")as HTMLInputElement).checked;
   doc.savg_dir = _get_input("#d_savg_dir");
   doc.savg_freq = parseInt(_get_input("#d_savg_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savg_fh", "0")) * 60*60 + parseInt(_get_input("#d_savg_fm", "0")) * 60;
+  doc.savg_keep = (document.querySelector("#d_savg_keep")as HTMLInputElement).checked;
   doc.savx = (document.querySelector("#d_savx")as HTMLInputElement).checked;
   doc.savx_dir = _get_input("#d_savx_dir")
   doc.savx_freq = parseInt(_get_input("#d_savx_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savx_fh", "0")) * 60*60 + parseInt(_get_input("#d_savx_fm", "0")) * 60;
+  doc.savx_keep = (document.querySelector("#d_savx_keep")as HTMLInputElement).checked;
 
   // safety checks
   let notif = t("notif.saved")
@@ -688,9 +706,11 @@ function UI_document_test_change() {
                   doc.savg != (document.querySelector("#d_savg")as HTMLInputElement).checked ||
                   doc.savg_dir != _get_input("#d_savg_dir") ||
                   doc.savg_freq != parseInt(_get_input("#d_savg_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savg_fh", "0")) * 60*60 + parseInt(_get_input("#d_savg_fm", "0")) * 60 ||
+                  doc.savg_keep != (document.querySelector("#d_savg_keep")as HTMLInputElement).checked ||
                   doc.savx != (document.querySelector("#d_savx")as HTMLInputElement).checked ||
                   doc.savx_dir != _get_input("#d_savx_dir") ||
-                  doc.savx_freq != parseInt(_get_input("#d_savx_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savx_fh", "0")) * 60*60 + parseInt(_get_input("#d_savx_fm", "0")) * 60);
+                  doc.savx_freq != parseInt(_get_input("#d_savx_fd", "0")) * 24*60*60 + parseInt(_get_input("#d_savx_fh", "0")) * 60*60 + parseInt(_get_input("#d_savx_fm", "0")) * 60) ||
+                  doc.savx_keep != (document.querySelector("#d_savx_keep")as HTMLInputElement).checked;
   if (changed) config_doc_save();
 }
 
@@ -871,13 +891,21 @@ function logs_show_next(doc: _doc, tpe?: string, delay?: number) {
 
 async function backup_doc(doc: _doc, tpe: string, retry: boolean, notif: boolean) {
   let dir = doc.savg_dir;
-  if (tpe == "/xlsx") dir = doc.savx_dir;
+  let keep = doc.savg_keep;
+  let keep_ini = doc.savg_keep_ini;
+  let keep_size = doc.savg_keep_size;
+  if (tpe == "/xlsx") {
+    dir = doc.savx_dir;
+    keep = doc.savg_keep;
+    keep_ini = doc.savg_keep_ini;
+    keep_size = doc.savg_keep_size;
+  }
   // let manage the return value
   let log = "GRIST : "
   if (tpe == "/xlsx") log = "EXCEL : ";
   const dt = new Date();
   log += dt.toLocaleString();
-  invoke("grist_backup", { server: datas.server, api: datas.api, docid: doc.id, docname: doc.name, dir: dir, btype: tpe})
+  invoke("grist_backup", { server: datas.server, api: datas.api, docid: doc.id, docname: doc.name, dir: dir, btype: tpe, keep: keep, keepIni: keep_ini, keepSize: keep_size})
     .then(async (_) => {
       // successfull backup
       UI_notif(t("notif.saved_ok"));

@@ -78,7 +78,9 @@ const translations = {
     "err.server_invalid": "Le nom du serveur n'est pas valide",
     "err.api_invalid": "La clef d'API n'est pas valide",
     "doclist.userdefined": "-- ID personnalisé --",
-    "id.userdefined": "Indiquez l'ID du document"
+    "id.userdefined": "Indiquez l'ID du document",
+    "full.keep_title": "Sinon plus les sauvegardes sont anciennes, moins on en garde.",
+    "full.keep": "Garder toutes les sauvegardes"
   },
   en: {
     "app.title": "GRIST backup",
@@ -155,7 +157,9 @@ const translations = {
     "err.server_invalid": "Invalid server name",
     "err.api_invalid": "Invalid API key",
     "doclist.userdefined": "-- specific ID --",
-    "id.userdefined": "Indicate the ID of the document"
+    "id.userdefined": "Indicate the ID of the document",
+    "full.keep_title": "Otherwise, the older the backups are, the fewer we keep.",
+    "full.keep": "Keep all the backups."
   },
 };
 
